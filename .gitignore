@@ -21,3 +21,5 @@ conversor_*/
 Thumbs.db
 .vscode/
 .idea/
+!requirements.txt
+!packages.txt
