@@ -1,5 +1,23 @@
-portugues.wav
-nome_para_audio.mp3
-transcricao.txt
+# Ambientes virtuais e cache Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
 
-old*
+# Temporários e saídas locais
+media_*/
+conversor_*/
+*.mp4
+*.mp3
+*.wav
+*.flac
+*.ogg
+*.txt
+!README.md
+
+# Editores e sistema
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

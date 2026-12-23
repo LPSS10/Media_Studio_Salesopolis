@@ -1,83 +1,88 @@
-## Transcrição de vídeos 
-Esse é um script para converter arquivos de video em txt.
-Tutorial 1: <a href="https://mecls.medium.com/usando-python-para-transcri%C3%A7%C3%A3o-de-%C3%A1udio-e-v%C3%ADdeos-em-portugu%C3%AAs-4f40a12aaf93" target="_blank">Python para transcrição de audio e vídeo</a>
+# 🎬 Media Studio Salesópolis — Transcrição, Download e Conversão de Vídeos
 
-Tutorial 2: <a href="https://blog.karatos.in/a?ID=01550-00e4160f-9685-4857-a21e-28e4fdca6dad" target="_blank">Python para cortar audio</a>
+Aplicação em **Streamlit** para baixar vídeos e áudios (**MP4** e **MP3**), extrair legendas, gerar transcrições integrais em **TXT** (com `faster-whisper` ou legendas via `yt-dlp`) e converter ficheiros locais de áudio e vídeo com **FFmpeg / FFprobe**.
 
+> ⚠️ **Aviso de uso:** Utilize este projeto apenas com materiais para os quais tenha permissão de descarga, transcrição ou conversão. Revise sempre o texto transcrito, pois podem ocorrer falhas no reconhecimento automático.
 
-Usando Python para transcrição de áudio e vídeos em português
-Eu acredito muito que temos que dar acesso a todos na internet, um dos meios de se fazer isso é pela transcrição de nossos áudios e vídeos. Todos os conteúdos que faço que tenham imagem, áudio e vídeo eu procuro torná-lo acessível, existem diversas ferramentas que nos ajudam nisso!
+---
 
-Só que esses dias decidi aprender a fazer isso com Python! E deu super certo, a maioria dos videos vieram sem erros no reconhecimento das palavras (sempre tenho problemas com isso ) e o melhor, foi bem fácil de fazer isso com as bibliotecas que existem em Python!
+## 📚 Referências e tutoriais de inspiração
 
-Por isso, decidi compartilhar aqui ! Então vamos de passo a passo para criação desse script !
+- [Python para transcrição de áudio e vídeos em português](https://mecls.medium.com/usando-python-para-transcri%C3%A7%C3%A3o-de-%C3%A1udio-e-v%C3%ADdeos-em-portugu%C3%AAs-4f40a12aaf93)
+- [Python para cortar áudio](https://blog.karatos.in/a?ID=01550-00e4160f-9685-4857-a21e-28e4fdca6dad)
 
-Instale as libs : SpeechRecognition, moviepy, pydub
-```
-pip install SpeechRecognition
-pip install moviepy
-pip install pydub
-```
-obs. caso você esteja rodando na sua maquina, pode dar erro e você precise instalar esse pacote ffmpef, basta instalar:
+---
 
-`sudo apt install ffmpeg`
+## ✨ O que este projeto faz
 
+- **Download por URL (`yt-dlp`):** gera **MP4** (com mesclagem/conversão) ou **MP3** (192 kbps).
+- **Transcrição em TXT:** modos *Automático: legendas e depois IA*, *Apenas legendas* ou *Apenas IA*, com modelos `faster-whisper` (`tiny`, `base`, `small`, `medium`, `large-v3`), opção de transcrição integral e seleção de idioma (`pt`, `en`, `es` ou automático).
+- **Conversor local (`conversor_media.py`):** converte entre `MP4`, `MKV`, `AVI`, `MOV`, `WEBM` e extrai/converte `MP3`, `WAV`, `FLAC`, `AAC`, `OGG`, com envio direto do ficheiro gerado no estúdio.
 
-2. Crie um arquivo index.py e importe as bibliotecas :
-```
-import moviepy.editor as mp
-import speech_recognition as sr
-import moviepy.editor as mp
-import sys
-from pydub import AudioSegment
-```
+---
 
-Após isso o que você precisará fazer é transformar seu vídeo (ele deve estar no formato .mp4) em áudio (.mp3)
+## 🛠️ Instalação
 
-3. Transformar o vídeo em áudio :
+### 1. Instalar o FFmpeg (obrigatório)
+O **FFmpeg** (incluindo `ffprobe`) é necessário para conversão de formatos, extração de áudio e processamento de mídia:
 
-Eu recomendo que você coloque o vídeo que você vai transcrever na pasta que está localizado o seu arquivo index.py
+```bash
+# Ubuntu / Debian
+sudo apt update && sudo apt install -y ffmpeg
 
-#a variável path contem o nome do arquivo do seu vídeo
-`path = “nome_do_arquivo.mp4”`
+# macOS (Homebrew)
+brew install ffmpeg
 
-#converter de mp4 para mp3
-```
-clip = mp.VideoFileClip(path).subclip()
-clip.audio.write_audiofile("./nome_para_audio.mp3")
-```
-Após criarmos o arquivo .mp3 devemos transforma-lo em um arquivo .wav, que é nesse formato que iremos gerar a transcrição
-
-`src=(r"./nome_para_audio.mp3")`
-# converter de mp3 para wav
-```
-sound = AudioSegment.from_mp3(src)
-sound.export("./nome_arquivo.wav", format="wav")
-file_audio = sr.AudioFile(r"./nome_arquivo.wav")
+# Windows (winget)
+winget install Gyan.FFmpeg
 ```
 
-3. Hora de fazer a transcrição
+### 2. Clonar o repositório e instalar dependências Python
+```bash
+git clone <URL_DO_SEU_REPOSITORIO>
+cd media-studio-salesopolis
 
-Importando a classe Recognizer() poderemos fazer essa transcrição!
+python -m venv .venv
+# Linux / macOS:
+source .venv/bin/activate
+# Windows (PowerShell):
+.venv\Scripts\Activate.ps1
 
-Ps. Não esquece de colocar o “language = ‘pt-BR’ ”
-
-# use the audio file as the audio source
-```
-r = sr.Recognizer()
-with file_audio as source:
-   audio_text = r.record(source)
-   text = r.recognize_google(audio_text,language='pt-BR')
-4. E agora vamos salvar esse texto em um arquivo .txt :
-
-arq = open(‘transcricao.txt’,’w’)
-arq.write(text)
-arq.close()
-print(text)
+pip install --upgrade pip
+pip install streamlit yt-dlp faster-whisper
 ```
 
-Prontinho!!!
+---
 
-ps. se você quiser olhar o código no git é só clicar aqui, lá tá com um exemplo :D
+## ▶️ Como usar
 
-ps. é super importante que vocês confiram se o texto está igual ao áudio, a transcrição dessa lib é muito boa, contudo, podem ocorrer falhas :D
+### Iniciar a aplicação completa (Estúdio + Conversor)
+```bash
+streamlit run app_conversor.py
+```
+
+1. Escolha **URL** ou **Ficheiro local**.
+2. Selecione **MP4**, **MP3** ou **TXT integral** e clique em **✨ Processar**.
+3. Baixe o resultado ou clique em **🔄 Enviar este ficheiro para o conversor** para reencodar/trocar de formato na secção **🔄 Conversor de áudio e vídeo**.
+
+### Executar apenas o estúdio (compatibilidade)
+```bash
+streamlit run app_visual.py
+```
+
+---
+
+## 📁 Estrutura dos ficheiros
+
+- `app_conversor.py` — Ponto de entrada principal (tema, barra de acesso rápido, estúdio e conversor).
+- `nucleo_media.py` — Download, legendas, transcrição (`faster-whisper`) e interface do estúdio.
+- `conversor_media.py` — Conversão local com `ffmpeg` / `ffprobe`, progresso em tempo real e captura de erros.
+- `app_visual.py` — Entrada de compatibilidade para executar o estúdio isolado.
+
+---
+
+## 🔧 Dicas e resolução de problemas
+
+- **Erro 403 / falha em URLs:** atualize o `yt-dlp` (`pip install -U yt-dlp`).
+- **FFmpeg não encontrado:** confirme `ffmpeg -version` e `ffprobe -version` no mesmo terminal onde o Streamlit é executado.
+- **Transcrição lenta em CPU:** prefira os modelos `tiny` ou `base` e teste o filtro de silêncio conforme o áudio.
