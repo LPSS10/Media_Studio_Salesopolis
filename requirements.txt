@@ -1,3 +1,34 @@
-streamlit
-yt-dlp
-faster-whisper
+# Ambientes virtuais e cache Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Temporários e saídas locais
+media_*/
+conversor_*/
+*.mp4
+*.mp3
+*.wav
+*.flac
+*.ogg
+*.mkv
+*.avi
+*.mov
+*.webm
+*.m4a
+*.aac
+*.wma
+*.txt
+
+# Editores e sistema
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Exceções obrigatórias (documentação e deploy no Streamlit Cloud)
+!README.md
+!requirements.txt
+!packages.txt

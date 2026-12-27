@@ -1,13 +1,18 @@
 """Núcleo de download, legendas e transcrição do Media Studio."""
 import html
 import re
+import shutil
 import subprocess
 import tempfile
+import uuid
 from pathlib import Path
 from urllib.parse import urlparse
 import streamlit as st
 import yt_dlp
 from faster_whisper import WhisperModel
+
+SAIDAS_DIR = Path(tempfile.gettempdir()) / 'media_studio_saidas'
+SAIDAS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @st.cache_resource(show_spinner=False)
@@ -18,6 +23,12 @@ def modelo(nome: str) -> WhisperModel:
 def url_valida(url: str) -> bool:
     p = urlparse(url)
     return p.scheme in ('http', 'https') and bool(p.hostname) and not p.username and not p.password
+
+
+def _salvar_upload_em_disco(enviado, destino: Path) -> None:
+    enviado.seek(0)
+    with open(destino, 'wb') as fh:
+        shutil.copyfileobj(enviado, fh, length=1024 * 1024)
 
 
 def baixar(url: str, pasta: Path, formato: str, progresso=None, status=None) -> Path:
@@ -36,19 +47,23 @@ def baixar(url: str, pasta: Path, formato: str, progresso=None, status=None) -> 
                 + (f' | Velocidade: {velocidade / (1024 * 1024):.1f} MB/s' if velocidade else '')
             )
         elif info.get('status') == 'finished':
-            progresso.progress(100, text='Download concluído. A finalizar conversão...')
+            progresso.progress(100, text='Download concluído. Finalizando arquivo...')
 
     op = {
         'outtmpl': str(pasta / 'midia.%(ext)s'),
         'noplaylist': True,
         'quiet': True,
         'progress_hooks': [atualizar],
+        'extractor_args': {
+            'youtube': {
+                'player_client': ['android', 'web'],
+            }
+        },
     }
     if formato == 'MP4':
         op.update({
             'format': 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b',
             'merge_output_format': 'mp4',
-            'postprocessors': [{'key': 'FFmpegVideoConvertor', 'preferedformat': 'mp4'}],
         })
     else:
         op.update({
@@ -63,7 +78,7 @@ def baixar(url: str, pasta: Path, formato: str, progresso=None, status=None) -> 
 
     arquivos = list(pasta.glob('*.' + formato.lower()))
     if not arquivos:
-        raise RuntimeError('O ficheiro não foi gerado.')
+        raise RuntimeError('O arquivo não foi gerado.')
     return arquivos[0]
 
 
@@ -77,9 +92,14 @@ def legendas(url: str, pasta: Path, idioma, progresso=None) -> str:
         'outtmpl': str(pasta / 'legenda.%(ext)s'),
         'noplaylist': True,
         'quiet': True,
+        'extractor_args': {
+            'youtube': {
+                'player_client': ['android', 'web'],
+            }
+        },
     }
     if progresso:
-        progresso.progress(15, text='A consultar legendas disponíveis...')
+        progresso.progress(15, text='Consultando legendas disponíveis...')
     with yt_dlp.YoutubeDL(op) as ydl:
         ydl.download([url])
     if progresso:
@@ -109,7 +129,7 @@ def legendas(url: str, pasta: Path, idioma, progresso=None) -> str:
 
 def transcrever(arquivo: Path, tamanho: str, idioma, integral: bool = False, progresso=None) -> str:
     if progresso:
-        progresso.progress(2, text='A carregar modelo Whisper...')
+        progresso.progress(2, text='Carregando modelo Whisper...')
     segmentos, info = modelo(tamanho).transcribe(str(arquivo), language=idioma, vad_filter=not integral)
     partes = []
     duracao = getattr(info, 'duration', 0) or 0
@@ -118,7 +138,7 @@ def transcrever(arquivo: Path, tamanho: str, idioma, integral: bool = False, pro
             partes.append(segmento.text.strip())
         if progresso and duracao:
             percentual = min(99, max(2, int(segmento.end / duracao * 100)))
-            progresso.progress(percentual, text=f'A transcrever áudio: {percentual}%')
+            progresso.progress(percentual, text=f'Transcrevendo áudio: {percentual}%')
     if progresso:
         progresso.progress(100, text='Transcrição concluída.')
     texto = '\n'.join(partes)
@@ -130,17 +150,17 @@ def transcrever(arquivo: Path, tamanho: str, idioma, integral: bool = False, pro
 def exibir_estudio() -> None:
     st.title('🎬 Media Studio Salesópolis')
     st.caption('Baixe MP4, MP3 ou gere a transcrição integral em TXT.')
-    st.info('Use apenas materiais para os quais tem permissão de descarga ou transcrição.')
+    st.info('Use apenas materiais para os quais tem permissão de download ou transcrição.')
 
     st.subheader('1. Origem')
-    origem = st.radio('Selecione a origem', ['🔗 URL', '📁 Ficheiro local'], horizontal=True)
+    origem = st.radio('Selecione a origem', ['🔗 URL', '📁 Arquivo local'], horizontal=True)
     url = ''
     enviado = None
     if origem == '🔗 URL':
         url = st.text_input('Link do vídeo', placeholder='https://...').strip()
     else:
         enviado = st.file_uploader(
-            'Ficheiro de áudio ou vídeo',
+            'Arquivo de áudio ou vídeo',
             type=['mp4', 'mp3', 'm4a', 'wav', 'webm', 'mov', 'mkv'],
         )
 
@@ -167,19 +187,19 @@ def exibir_estudio() -> None:
     if st.button('✨ Processar', type='primary', use_container_width=True):
         valido = url_valida(url) if origem == '🔗 URL' else enviado is not None
         if not valido:
-            st.error('Indique uma URL válida ou selecione um ficheiro.')
+            st.error('Indique uma URL válida ou selecione um arquivo.')
         else:
             try:
-                barra = st.progress(0, text='A iniciar processamento...')
+                barra = st.progress(0, text='Iniciando processamento...')
                 status = st.empty()
-                with st.spinner('A preparar o ficheiro...'):
+                with st.spinner('Preparando o arquivo...'):
                     with tempfile.TemporaryDirectory(prefix='media_') as d:
                         pasta = Path(d)
                         texto = None
                         arquivo = None
-                        if origem == '📁 Ficheiro local':
+                        if origem == '📁 Arquivo local':
                             arquivo = pasta / ('entrada' + Path(enviado.name).suffix.lower())
-                            arquivo.write_bytes(enviado.getvalue())
+                            _salvar_upload_em_disco(enviado, arquivo)
 
                         if formato == 'TXT':
                             if origem == '🔗 URL' and metodo != 'Apenas IA':
@@ -194,48 +214,75 @@ def exibir_estudio() -> None:
                                 texto = transcrever(arquivo, tamanho, lingua, integral, barra)
                             barra.progress(100, text='TXT integral pronto!')
                             nome = 'transcricao_integral.txt'
-                            dados = texto.encode('utf-8')
+                            st.session_state['saida'] = (nome, None, texto)
                         else:
                             if arquivo is None:
                                 arquivo = baixar(url, pasta, formato, barra, status)
                             elif arquivo.suffix.lower() != ('.' + formato.lower()):
                                 if formato == 'MP4':
-                                    raise RuntimeError('Para ficheiro local, envie MP4 ou utilize uma URL.')
-                                convertido = pasta / 'audio.mp3'
-                                proc = subprocess.run(
-                                    [
-                                        'ffmpeg', '-y', '-i', str(arquivo),
-                                        '-vn', '-c:a', 'libmp3lame', '-q:a', '2',
-                                        str(convertido),
-                                    ],
-                                    capture_output=True,
-                                    text=True,
-                                )
-                                if proc.returncode != 0:
-                                    raise RuntimeError(proc.stderr[-350:] or 'Falha ao extrair MP3.')
-                                arquivo = convertido
-                            barra.progress(100, text='Ficheiro preparado!')
-                            nome = 'video.mp4' if formato == 'MP4' else 'audio.mp3'
-                            dados = arquivo.read_bytes()
+                                    convertido = pasta / 'video.mp4'
+                                    proc = subprocess.run(
+                                        [
+                                            'ffmpeg', '-y', '-i', str(arquivo),
+                                            '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+                                            '-c:a', 'aac', str(convertido),
+                                        ],
+                                        capture_output=True,
+                                        text=True,
+                                    )
+                                    if proc.returncode != 0:
+                                        raise RuntimeError(proc.stderr[-350:] or 'Falha ao converter para MP4.')
+                                    arquivo = convertido
+                                else:
+                                    convertido = pasta / 'audio.mp3'
+                                    proc = subprocess.run(
+                                        [
+                                            'ffmpeg', '-y', '-i', str(arquivo),
+                                            '-vn', '-c:a', 'libmp3lame', '-q:a', '2',
+                                            str(convertido),
+                                        ],
+                                        capture_output=True,
+                                        text=True,
+                                    )
+                                    if proc.returncode != 0:
+                                        raise RuntimeError(proc.stderr[-350:] or 'Falha ao extrair MP3.')
+                                    arquivo = convertido
 
-                        st.session_state['saida'] = (nome, dados, texto)
+                            ext = '.mp4' if formato == 'MP4' else '.mp3'
+                            nome = 'video.mp4' if formato == 'MP4' else 'audio.mp3'
+                            destino_final = SAIDAS_DIR / f'{uuid.uuid4().hex}{ext}'
+                            shutil.move(str(arquivo), str(destino_final))
+                            barra.progress(100, text='Arquivo preparado!')
+                            st.session_state['saida'] = (nome, str(destino_final), None)
                 st.success('Processamento concluído!')
             except Exception as e:
                 st.error(f'Não foi possível concluir: {e}')
-                st.info('Em caso de erro 403, atualize o yt-dlp. Para TXT, tente Apenas legendas ou envie um ficheiro local.')
+                st.info('Em caso de erro 403, atualize o yt-dlp. Para TXT, tente Apenas legendas ou envie um arquivo local.')
 
     if st.session_state.get('saida'):
-        nome, dados, texto = st.session_state['saida']
+        nome, caminho_str, texto = st.session_state['saida']
         st.subheader('✅ Resultado')
         if texto is not None:
             st.text_area('Transcrição integral', texto, height=300)
-        mime = (
-            'text/plain' if nome.endswith('.txt')
-            else 'audio/mpeg' if nome.endswith('.mp3')
-            else 'video/mp4'
-        )
-        st.download_button('⬇️ Baixar ' + nome, data=dados, file_name=nome, mime=mime, use_container_width=True)
-
-        if nome.endswith(('.mp4', '.mp3')) and st.button('🔄 Enviar este ficheiro para o conversor', use_container_width=True):
-            st.session_state['conv_buffer'] = (nome, dados)
-            st.rerun()
+            st.download_button(
+                '⬇️ Baixar ' + nome,
+                data=texto.encode('utf-8'),
+                file_name=nome,
+                mime='text/plain',
+                use_container_width=True,
+            )
+        elif caminho_str and Path(caminho_str).exists():
+            mime = 'audio/mpeg' if nome.endswith('.mp3') else 'video/mp4'
+            with open(caminho_str, 'rb') as fh:
+                st.download_button(
+                    '⬇️ Baixar ' + nome,
+                    data=fh,
+                    file_name=nome,
+                    mime=mime,
+                    use_container_width=True,
+                )
+            if nome.endswith(('.mp4', '.mp3')) and st.button('🔄 Enviar este arquivo para o conversor', use_container_width=True):
+                st.session_state['conv_buffer'] = (nome, caminho_str)
+                st.rerun()
+        else:
+            st.warning('O arquivo temporário não está mais disponível. Processe novamente.')
