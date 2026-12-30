@@ -16,6 +16,10 @@ conversor_*/
 *.txt
 !README.md
 
+# Cookies locais (nunca versionar)
+cookies.txt
+*.cookies
+
 # Editores e sistema
 .DS_Store
 Thumbs.db
